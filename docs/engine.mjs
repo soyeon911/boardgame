@@ -5,7 +5,10 @@ const clone=o=>structuredClone(o);
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const range=n=>Array.from({length:n},(_,i)=>i);
 const nick=n=>{const s=String(n??'').trim();check(s.length>=1&&s.length<=16,'닉네임은 1~16자입니다.');return s};
-export function createRoom(game,id,name){check(Object.hasOwn(GAMES,game),'지원하지 않는 게임입니다.');return {game,host:id,players:[{id,name:nick(name)}],status:'waiting',turn:0,winners:[],data:null,logs:[]};}
+export const TURN_LIMITS=[0,30,60,90,120];
+function validateLimit(value){check(TURN_LIMITS.includes(value),'지원하지 않는 제한 시간입니다.');return value;}
+function resetDeadline(s,now){if(s.game==='tiles')s.deadline=s.status==='playing'&&s.turnLimit?now+s.turnLimit*1000:null;}
+export function createRoom(game,id,name,turnLimit=0){check(Object.hasOwn(GAMES,game),'지원하지 않는 게임입니다.');return {game,host:id,players:[{id,name:nick(name)}],status:'waiting',turn:0,winners:[],data:null,logs:[],turnLimit:game==='tiles'?validateLimit(turnLimit):0,deadline:null};}
 function log(s,t){s.logs.unshift(t);s.logs=s.logs.slice(0,25)}
 function finish(s,indices){s.status='finished';s.winners=indices.map(i=>s.players[i].id);log(s,'게임 종료: '+indices.map(i=>s.players[i].name).join(', '));}
 const next=(s,predicate=()=>true)=>{for(let j=1;j<=s.players.length;j++){const i=(s.turn+j)%s.players.length;if(predicate(i)){s.turn=i;return true}}return false};
@@ -22,7 +25,7 @@ export function tileValue(ids,by){const a=ids.map(id=>by[id]);if(a.some(t=>!t)||
  if(normal.every(t=>t.c===normal[0].c)&&new Set(normal.map(t=>t.n)).size===normal.length){for(let start=1;start+a.length-1<=13;start++){if(normal.every(t=>t.n>=start&&t.n<start+a.length))best=Math.max(best??0,a.length*(2*start+a.length-1)/2)}}return best;
 }
 function tileAction(s,i,a){const d=s.data;check(s.turn===i,'내 차례가 아닙니다.');const hand=d.hands[i],name=s.players[i].name;
- if(a.type==='draw'){if(d.pool.length){hand.push(d.pool.shift());d.passes=0;log(s,name+' 타일 1개 뽑기')}else{d.passes++;log(s,name+' 패스');if(d.passes>=s.players.length){const scores=d.hands.map(h=>h.reduce((v,t)=>v+(t.c==='joker'?30:t.n),0));finish(s,range(scores.length).filter(i=>scores[i]===Math.min(...scores)));return}}next(s);return;}
+ if(a.type==='draw'){const prefix=name+(a.timeout?' 시간 초과 · 자동':'');if(d.pool.length){hand.push(d.pool.shift());d.passes=0;log(s,prefix+' 타일 1개 뽑기')}else{d.passes++;log(s,prefix+' 패스');if(d.passes>=s.players.length){const scores=d.hands.map(h=>h.reduce((v,t)=>v+(t.c==='joker'?30:t.n),0));finish(s,range(scores.length).filter(i=>scores[i]===Math.min(...scores)));return}}next(s);return;}
  check(a.type==='meld','알 수 없는 행동입니다.');const groups=a.groups;check(Array.isArray(groups)&&groups.length<=36&&groups.every(g=>Array.isArray(g)&&g.every(t=>typeof t==='string')),'조합 데이터가 잘못되었습니다.');const old=d.groups.flat(),flat=groups.flat();const by=Object.fromEntries([...old,...hand].map(t=>[t.id,t]));check(new Set(flat).size===flat.length&&flat.every(id=>Object.hasOwn(by,id)),'중복 또는 소유하지 않은 타일입니다.');check(old.every(t=>flat.includes(t.id)),'기존 테이블 타일을 모두 사용해야 합니다.');const used=hand.filter(t=>flat.includes(t.id));check(used.length>0,'내 타일을 최소 하나 사용해야 합니다.');const values=groups.map(g=>tileValue(g,by));check(values.every(v=>v!==null),'유효하지 않은 조합이 있습니다.');
  if(!d.opened[i]){check(groups.length>=d.groups.length&&d.groups.every((g,k)=>JSON.stringify(g.map(t=>t.id))===JSON.stringify(groups[k])),'첫 등록은 기존 조합을 변경할 수 없습니다.');const sum=values.slice(d.groups.length).reduce((x,y)=>x+y,0);check(sum>=30,'첫 등록 합계는 30점 이상이어야 합니다.');d.opened[i]=true;}
  d.groups=groups.map(g=>g.map(id=>by[id]));d.hands[i]=hand.filter(t=>!flat.includes(t.id));d.passes=0;log(s,name+' 타일 '+used.length+'개 등록');if(!d.hands[i].length)finish(s,[i]);else next(s);
@@ -40,14 +43,19 @@ function start(s){const n=s.players.length;check(n>=2,'최소 2명이 필요합�
  if(s.game==='tiles'){const deck=tileDeck();s.data={hands:range(n).map(()=>deck.splice(0,14)),pool:deck,groups:[],opened:range(n).map(()=>false),passes:0};}
  if(s.game==='code'){const deck=shuffle(['black','white'].flatMap(c=>range(12).map(n=>({c,n,open:false}))));s.data={hands:range(n).map(()=>sorted(deck.splice(0,n===4?3:4))),pool:deck,pending:null,phase:'draw'};}
  log(s,'게임 시작 · '+s.players[s.turn].name+' 선공');}
-export function applyAction(state,id,a){const s=clone(state);check(a&&typeof a.type==='string','잘못된 요청입니다.');let i=s.players.findIndex(p=>p.id===id);
- if(a.type==='join'){if(i>=0)return s;check(s.status==='waiting','이미 시작된 방입니다.');check(s.players.length<GAMES[s.game].max,'방이 가득 찼습니다.');const name=nick(a.name);check(!s.players.some(p=>p.name===name),'이미 사용 중인 닉네임입니다.');s.players.push({id,name});log(s,name+' 입장');return s;}
- check(i>=0,'방 참가자가 아닙니다.');if(a.type==='start'){check(id===s.host&&s.status==='waiting','방장만 대기 중 시작할 수 있습니다.');start(s);return s;}
- if(a.type==='reset'){check(id===s.host&&s.status==='finished','종료 후 방장만 다시 시작할 수 있습니다.');s.status='waiting';s.data=null;s.winners=[];s.turn=0;s.logs=[];return s;}
- if(a.type==='leave'){check(s.status==='waiting'||s.status==='finished','진행 중에는 방을 유지합니다.');s.players.splice(i,1);if(s.host===id)s.host=s.players[0]?.id??null;s.winners=s.winners.filter(w=>w!==id);return s;}
- check(s.status==='playing','게임 진행 중이 아닙니다.');if(s.game==='fruit')fruitAction(s,i,a);if(s.game==='tiles')tileAction(s,i,a);if(s.game==='code')codeAction(s,i,a);return s;}
+export function expireTurn(state,now=Date.now()){
+ if(state.game!=='tiles'||state.status!=='playing'||!state.turnLimit||!Number.isFinite(state.deadline)||now<state.deadline)return state;
+ const s=clone(state);tileAction(s,s.turn,{type:'draw',timeout:true});resetDeadline(s,now);return s;
+}
+export function applyAction(state,id,a,now=Date.now()){const s=clone(state);check(a&&typeof a.type==='string','잘못된 요청입니다.');let i=s.players.findIndex(p=>p.id===id);
+ if(a.type==='join'){check(s.status!=='closed','종료된 방입니다.');if(i>=0)return s;check(s.status==='waiting','이미 시작된 방입니다.');check(s.players.length<GAMES[s.game].max,'방이 가득 찼습니다.');const name=nick(a.name);check(!s.players.some(p=>p.name===name),'이미 사용 중인 닉네임입니다.');s.players.push({id,name});log(s,name+' 입장');return s;}
+ check(i>=0,'방 참가자가 아닙니다.');check(s.status!=='closed','종료된 방입니다.');if(a.type==='close'){check(id===s.host,'방장만 방을 종료할 수 있습니다.');s.status='closed';s.deadline=null;s.winners=[];log(s,'방장이 방을 종료했습니다.');return s;}if(a.type==='start'){check(id===s.host&&s.status==='waiting','방장만 대기 중 시작할 수 있습니다.');if(s.game==='tiles'&&a.turnLimit!==undefined)s.turnLimit=validateLimit(a.turnLimit);start(s);resetDeadline(s,now);return s;}
+ if(a.type==='configure'){check(s.game==='tiles'&&s.status==='waiting'&&id===s.host,'방장만 대기 중 변경할 수 있습니다.');s.turnLimit=validateLimit(a.turnLimit);return s;}
+ if(a.type==='reset'){check(id===s.host&&s.status==='finished','종료 후 방장만 다시 시작할 수 있습니다.');s.status='waiting';s.data=null;s.winners=[];s.turn=0;s.logs=[];s.deadline=null;return s;}
+ if(a.type==='leave'){check(s.status==='waiting'||s.status==='finished','진행 중에는 방을 유지합니다.');s.players.splice(i,1);if(s.host===id)s.host=s.players[0]?.id??null;s.winners=s.winners.filter(w=>w!==id);if(!s.players.length){s.status='closed';s.deadline=null;}return s;}
+ check(s.status==='playing','게임 진행 중이 아닙니다.');if(s.game==='fruit')fruitAction(s,i,a);if(s.game==='tiles'){check(!s.turnLimit||!Number.isFinite(s.deadline)||now<s.deadline,'제한 시간이 초과되었습니다.');tileAction(s,i,{...a,timeout:false});resetDeadline(s,now);}if(s.game==='code')codeAction(s,i,a);return s;}
 export function viewRoom(s,id){const i=s.players.findIndex(p=>p.id===id);check(i>=0,'방 참가자가 아닙니다.');let data=null;if(s.data){const d=s.data;
  if(s.game==='fruit')data={decks:d.decks.map(a=>a.length),piles:d.piles.map(a=>({count:a.length,top:top(a)??null}))};
  if(s.game==='tiles')data={counts:d.hands.map(h=>h.length),hand:d.hands[i],groups:d.groups,opened:d.opened,pool:d.pool.length};
  if(s.game==='code')data={hands:d.hands.map((h,j)=>h.map(t=>({c:t.c,n:j===i||t.open?t.n:null,open:t.open}))),pending:d.pending?{c:d.pending.c,n:i===s.turn?d.pending.n:null}:null,phase:d.phase,pool:{black:d.pool.filter(t=>t.c==='black').length,white:d.pool.filter(t=>t.c==='white').length}};
- }return clone({game:s.game,host:s.host,players:s.players,status:s.status,turn:s.turn,winners:s.winners,logs:s.logs,data,me:id});}
+ }return clone({game:s.game,host:s.host,players:s.players,status:s.status,turn:s.turn,winners:s.winners,logs:s.logs,data,me:id,turnLimit:s.turnLimit??0,deadline:s.deadline??null});}
