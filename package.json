@@ -1,0 +1,1 @@
+{"name":"table-on","private":true,"type":"module","scripts":{"test":"node --test tests/*.test.mjs","preview":"python3 -m http.server 8000 --directory docs"}}

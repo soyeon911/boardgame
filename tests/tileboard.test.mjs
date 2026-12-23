@@ -1,0 +1,6 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {moveTiles,boardTileSize,rackTileSize} from '../docs/tileboard.mjs';
+test('new meld and append preserve tile identities',()=>{const g=[['a','b','c']];const n=moveTiles(g,['d','e'],'new');assert.deepEqual(n,[['a','b','c'],['d','e']]);assert.deepEqual(moveTiles(n,['f'],1),[['a','b','c'],['d','e','f']]);assert.deepEqual(g,[['a','b','c']]);});
+test('split, insert and reorder groups without duplication',()=>{const g=[['a','b','c'],['d','e','f']];assert.deepEqual(moveTiles(g,['b'],1,0,1),[['a','c'],['d','b','e','f']]);assert.deepEqual(moveTiles(g,['c'],0,0,0),[['c','a','b'],['d','e','f']]);assert.deepEqual(moveTiles(g,['a','b','c'],1),[['d','e','f','a','b','c']]);});
+test('locked first meld cannot be edited or taken',()=>{const g=[['a','b','c'],['d']];assert.deepEqual(moveTiles(g,['a'],'tray',1),g);assert.deepEqual(moveTiles(g,['d'],0,1),g);assert.deepEqual(moveTiles(g,['d'],'tray',1),[['a','b','c']]);});
+test('tray removes tiles from board, duplicates deduplicated',()=>{assert.deepEqual(moveTiles([['a'],['b','c']],['a','a','b'],'tray'),[['c']]);});
+test('dense board and rack shrink as needed',()=>{assert.equal(boardTileSize([['a','b','c']]),42);assert(boardTileSize(Array.from({length:106},(_,i)=>[i]))<42);assert(rackTileSize(106)<rackTileSize(14));});
