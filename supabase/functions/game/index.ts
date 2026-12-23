@@ -17,7 +17,7 @@ Deno.serve(async req=>{
    for(let j=0;j<5;j++){const code=roomCode();const {error}=await db.from('game_rooms').insert({code,state,version:0});if(!error)return reply({code,version:0,room:viewRoom(state,id)});if(error.code!=='23505'){console.error(error);return reply({error:'방 생성 실패'},500)}}return reply({error:'방 코드 생성 실패'},503);
   }
   const code=String(a.code??'').toUpperCase();if(!/^[A-Z0-9]{6}$/.test(code))return reply({error:'방 코드는 6자리입니다.'},400);
-  for(let attempt=0;attempt<4;attempt++){
+  for(let attempt=0;attempt<8;attempt++){
    const {data:row,error}=await db.from('game_rooms').select('state,version').eq('code',code).maybeSingle();if(error){console.error(error);return reply({error:'방 조회 실패'},500)}if(!row)return reply({error:'방을 찾을 수 없습니다.'},404);
    if(a.type==='chat'){
     const player=row.state.players.find((p:{id:string,name:string})=>p.id===id);if(!player||row.state.status==='closed')return reply({error:'채팅할 수 없는 방입니다.'},403);
@@ -36,13 +36,13 @@ Deno.serve(async req=>{
     }
    }
    if(a.type==='view')return reply({code,version:row.version,room:viewRoom(row.state,id)});
-   if(!['join','close','leave'].includes(a.type)&&(!Number.isInteger(a.version)||a.version!==row.version))return reply({error:'게임 상태가 변경되었습니다. 다시 시도하세요.',conflict:true},409);
+   if(!['join','close','leave','setupbatch'].includes(a.type)&&(!Number.isInteger(a.version)||a.version!==row.version))return reply({error:'게임 상태가 변경되었습니다. 다시 시도하세요.',conflict:true},409);
    const state=applyAction(row.state,id,a,now);
    if(a.type==='join'&&JSON.stringify(state)===JSON.stringify(row.state))return reply({code,version:row.version,room:viewRoom(state,id)});
    const {data:changed,error:updateError}=await db.from('game_rooms').update({state,version:row.version+1,updated_at:new Date().toISOString()}).eq('code',code).eq('version',row.version).select('version').maybeSingle();
    if(updateError){console.error(updateError);return reply({error:'게임 저장 실패'},500)}
    if(changed)return reply({code,version:changed.version,room:a.type==='leave'?null:viewRoom(state,id)});
-   if(!['join','close','leave'].includes(a.type))return reply({error:'다른 플레이어가 먼저 행동했습니다.',conflict:true},409);
+   if(!['join','close','leave','setupbatch'].includes(a.type))return reply({error:'다른 플레이어가 먼저 행동했습니다.',conflict:true},409);
   }return reply({error:'동시 접속으로 입장이 지연되었습니다. 다시 시도하세요.',conflict:true},409);
  }catch(e){return reply({error:e instanceof Error?e.message:'요청 처리 실패'},400)}
 });

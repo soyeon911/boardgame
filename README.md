@@ -131,3 +131,7 @@ supabase/
 - 기존 v0.4.2 DB/채팅 설정을 사용하므로 추가 SQL은 없습니다.
 - 배포: `supabase/game-dashboard-v051.ts` 전체를 기존 `game` Edge Function `index.ts`에 붙여넣고 Deploy updates. 첫 줄 createClient import 확인. Verify JWT with legacy secret OFF 유지(함수 자체 토큰 검증). 다음 `docs/app.js`, `docs/engine.mjs`, `docs/style.css`, `docs/index.html`, `supabase/functions/game/engine.mjs`, `supabase/game-dashboard-v051.ts`, 테스트와 README를 GitHub에 업데이트하세요. 기존 배포 ZIP의 docs 전체를 덮어써도 됩니다. 기존 `supabase/game-dashboard-v042.ts`는 더 이상 사용하지 않습니다.
 - 검증: `npm test` 43개 통과; Chromium 로컬 HTML 주입 테스트에서 초기 선택, 선언, 상대 응답, 정답 후 종료, 최근 타일 표시, 1440×900 페이지 스크롤 없음 확인. 실제 Supabase/GitHub Pages 배포 및 외부 IP 테스트 미수행.
+
+## v0.5.2 초기 타일 일괄 선택
+- 2~3인 4개, 4인 3개. 각 플레이어 동시 색상 선택 후 일괄 무작위 분배. 숫자는 서버에서 중복 없이 배정. 초기 조커 위치는 자동 무작위 배치하며 이후 드로우 시 직접 지정은 유지.
+- SQL 변경 없음. 기존 v0.5.1 채팅 정리 SQL 유지. 새 방에서 테스트. Dashboard 단일 파일 `supabase/game-dashboard-v052.ts` 사용.
