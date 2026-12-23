@@ -1,0 +1,1187 @@
+openapi: 3.0.3
+info:
+  title: TABLE/ON API
+  version: 0.5.2
+  description: '게임 엔진 0.5.2 기준. 미배포 업데이트용 명세. 해당 버전 서버에서만 setupbatch 사용.
+
+
+    Realtime은 WSS /realtime/v1/websocket (room_events, room_chat) 구독을 사용하며 HTTP OpenAPI의 실행 대상은 아닙니다. CORS OPTIONS는
+    브라우저 자동 요청입니다.'
+servers:
+- url: https://egfanmepuohjdocmezuc.supabase.co
+  description: Supabase production
+tags:
+- name: 인증
+- name: 게임 API
+- name: 조회
+paths:
+  /functions/v1/game:
+    post:
+      tags:
+      - 게임 API
+      summary: 방 / 게임 / 채팅 명령
+      operationId: gameCommand
+      description: 실제 엔드포인트는 하나입니다. Examples에서 type별 요청을 선택하세요. 상태 변경 요청에는 최신 version이 필요합니다. create, join, view,
+        close, leave, chat은 version이 필요 없습니다. 예시 방 코드 및 타일 ID는 실제 테스트 값으로 교체하세요. 테스트는 실제 서버 데이터를 변경합니다.
+      security: &id002
+      - projectKey: []
+        bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+              - $ref: '#/components/schemas/ActionCreate'
+              - $ref: '#/components/schemas/ActionJoin'
+              - $ref: '#/components/schemas/ActionView'
+              - $ref: '#/components/schemas/ActionStart'
+              - $ref: '#/components/schemas/ActionConfigure'
+              - $ref: '#/components/schemas/ActionClose'
+              - $ref: '#/components/schemas/ActionLeave'
+              - $ref: '#/components/schemas/ActionReset'
+              - $ref: '#/components/schemas/ActionChat'
+              - $ref: '#/components/schemas/ActionFlip'
+              - $ref: '#/components/schemas/ActionBell'
+              - $ref: '#/components/schemas/ActionDraw'
+              - $ref: '#/components/schemas/ActionMeld'
+              - $ref: '#/components/schemas/ActionSetupbatch'
+              - $ref: '#/components/schemas/ActionPlacejoker'
+              - $ref: '#/components/schemas/ActionGuess'
+              - $ref: '#/components/schemas/ActionAnswer'
+              - $ref: '#/components/schemas/ActionStop'
+              - $ref: '#/components/schemas/ActionReveal'
+              discriminator:
+                propertyName: type
+                mapping:
+                  create: '#/components/schemas/ActionCreate'
+                  join: '#/components/schemas/ActionJoin'
+                  view: '#/components/schemas/ActionView'
+                  start: '#/components/schemas/ActionStart'
+                  configure: '#/components/schemas/ActionConfigure'
+                  close: '#/components/schemas/ActionClose'
+                  leave: '#/components/schemas/ActionLeave'
+                  reset: '#/components/schemas/ActionReset'
+                  chat: '#/components/schemas/ActionChat'
+                  flip: '#/components/schemas/ActionFlip'
+                  bell: '#/components/schemas/ActionBell'
+                  draw: '#/components/schemas/ActionDraw'
+                  meld: '#/components/schemas/ActionMeld'
+                  setupbatch: '#/components/schemas/ActionSetupbatch'
+                  placejoker: '#/components/schemas/ActionPlacejoker'
+                  guess: '#/components/schemas/ActionGuess'
+                  answer: '#/components/schemas/ActionAnswer'
+                  stop: '#/components/schemas/ActionStop'
+                  reveal: '#/components/schemas/ActionReveal'
+            examples:
+              create:
+                summary: 공통 · 방 생성
+                value:
+                  type: create
+                  game: tiles
+                  name: SwaggerTest
+                  turnLimit: 60
+                description: 방 코드와 version=0 반환.
+              join:
+                summary: 공통 · 방 입장
+                value:
+                  type: join
+                  code: ABC123
+                  name: Guest
+                description: 대기 중인 방 또는 기존 참가자 재접속.
+              view:
+                summary: 공통 · 게임 상태 조회
+                value:
+                  type: view
+                  code: ABC123
+                description: 참가자만 가능. 기한이 지나면 이 요청이 자동 턴/답변 처리를 수행할 수 있습니다.
+              start:
+                summary: 공통 · 게임 시작
+                value:
+                  type: start
+                  code: ABC123
+                  version: 1
+                  turnLimit: 60
+                description: 방장, 대기실, 최소 2명. jokers는 코드 브레이커에만 적용.
+              configure:
+                summary: 타일 랩 · 제한 시간 변경
+                value:
+                  type: configure
+                  code: ABC123
+                  version: 1
+                  turnLimit: 90
+                description: 방장, 대기실에서만.
+              close:
+                summary: 공통 · 방 종료
+                value:
+                  type: close
+                  code: ABC123
+                description: 방장 전용. 실제 방을 종료합니다. 채팅 삭제 트리거 적용 시 채팅도 삭제.
+              leave:
+                summary: 공통 · 방 퇴장
+                value:
+                  type: leave
+                  code: ABC123
+                description: 대기실 또는 게임 종료 상태에서만. 마지막 참가자 퇴장 시 방 종료.
+              reset:
+                summary: 공통 · 재경기
+                value:
+                  type: reset
+                  code: ABC123
+                  version: 1
+                description: 게임 종료 후 방장만 가능.
+              chat:
+                summary: 채팅 · 메시지 전송
+                value:
+                  type: chat
+                  code: ABC123
+                  message: 테스트 메시지
+                description: 방 참가자만. 종료된 방 전송 불가. 게임 version은 변경하지 않음.
+              flip:
+                summary: 과일 벨 · 카드 공개
+                value:
+                  type: flip
+                  code: ABC123
+                  version: 1
+                description: 자기 차례에만.
+              bell:
+                summary: 과일 벨 · 벨 누르기
+                value:
+                  type: bell
+                  code: ABC123
+                  version: 1
+                description: 게임 중 활성 참가자. 오답 벌칙이 적용될 수 있습니다.
+              draw:
+                summary: 타일 랩 / 코드 브레이커 · 뽑기
+                value:
+                  type: draw
+                  code: ABC123
+                  version: 1
+                  color: black
+                description: 타일 랩은 color 불필요, 뽑기/패스 후 턴 종료. 코드 브레이커는 타일이 남아 있으면 color 필수.
+              meld:
+                summary: 타일 랩 · 조합 등록
+                value:
+                  type: meld
+                  code: ABC123
+                  version: 1
+                  groups:
+                  - - red-10-0
+                    - red-11-0
+                    - red-12-0
+                description: 기존 공개 조합 전체와 내 타일을 포함한 최종 배치. 예시 ID는 실제 손패에 맞게 교체.
+              setupbatch:
+                summary: 코드 브레이커 · 초기 타일 일괄 선택
+                value:
+                  type: setupbatch
+                  code: ABC123
+                  version: 1
+                  colors:
+                  - black
+                  - black
+                  - white
+                  - white
+                description: 2~3인 4개, 4인 3개. 중복 색 허용. 초기 선택 완료 전에 한 번만.
+              placejoker:
+                summary: 코드 브레이커 · 타일 배치 확정
+                value:
+                  type: placejoker
+                  code: ABC123
+                  version: 1
+                  slot: 0
+                description: 일반 타일은 0으로 호출 가능, 조커는 0부터 손패 길이까지 원하는 삽입 위치.
+              guess:
+                summary: 코드 브레이커 · 추리 선언
+                value:
+                  type: guess
+                  code: ABC123
+                  version: 1
+                  player: 1
+                  index: 0
+                  number: 7
+                description: player 및 index는 0 기반. 상대의 비공개 타일 지목.
+              answer:
+                summary: 코드 브레이커 · 답변
+                value:
+                  type: answer
+                  code: ABC123
+                  version: 1
+                description: 지목된 플레이어만 가능. 서버가 정답을 계산. 8초 초과 시 조회에서 자동 판정.
+              stop:
+                summary: 코드 브레이커 · 추가 추리 종료
+                value:
+                  type: stop
+                  code: ABC123
+                  version: 1
+                description: 정답 이후에만.
+              reveal:
+                summary: 코드 브레이커 · 벌칙 공개
+                value:
+                  type: reveal
+                  code: ABC123
+                  version: 1
+                  index: 0
+                description: 더미 소진 후 오답 시 자신의 미공개 타일 선택.
+      responses:
+        '200':
+          description: 방 상태 / 채팅 성공. timedOut=true인 경우 자동 처리 결과.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/RoomResponse'
+                - $ref: '#/components/schemas/ChatAck'
+        '400':
+          description: 잘못된 요청, 게임 규칙 위반 또는 방 참가자 아님
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GameError'
+        '401':
+          description: 사용자 토큰 없음/만료
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GameError'
+        '403':
+          description: 채팅 권한 없음
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GameError'
+        '404':
+          description: 방 없음
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GameError'
+        '409':
+          description: version 불일치/동시 요청 충돌
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GameError'
+        '413':
+          description: 본문 길이 초과
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GameError'
+        '500':
+          description: DB 오류
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GameError'
+        '503':
+          description: 방 코드 생성 실패
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GameError'
+  /auth/v1/signup:
+    post:
+      tags:
+      - 인증
+      summary: 익명 사용자 토큰 발급
+      operationId: anonymousSignup
+      security: &id001
+      - projectKey: []
+      description: 익명 로그인 활성화 필요. 호출 시 실제 익명 계정이 생성됩니다. access_token을 bearerAuth에 입력하세요. CAPTCHA가 켜져 있다면 별도 설정이
+        필요합니다.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                data:
+                  type: object
+                  properties: {}
+                gotrue_meta_security:
+                  type: object
+                  properties:
+                    captcha_token:
+                      type: string
+            examples:
+              anonymous:
+                value:
+                  data: {}
+      responses:
+        '200':
+          description: 인증 세션
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSession'
+        '400':
+          description: 잘못된 요청
+        '422':
+          description: 익명 가입 비활성화 등
+        '429':
+          description: 요청 제한
+  /auth/v1/token:
+    post:
+      tags:
+      - 인증
+      summary: 사용자 토큰 갱신
+      operationId: refreshToken
+      security: *id001
+      parameters:
+      - name: grant_type
+        in: query
+        required: true
+        schema:
+          type: string
+          enum:
+          - refresh_token
+          default: refresh_token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                refresh_token:
+                  type: string
+              required:
+              - refresh_token
+      responses:
+        '200':
+          description: 새 세션
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSession'
+        '400':
+          description: 유효하지 않은 refresh token
+        '429':
+          description: 요청 제한
+  /rest/v1/room_chat:
+    get:
+      tags:
+      - 조회
+      summary: 방 채팅 조회 (RLS)
+      operationId: getRoomChat
+      security: *id002
+      description: 참가한 방의 채팅만 조회 가능. 프론트엔드는 최신 100개를 읽습니다. code 값에는 PostgREST 필터 eq. 접두어를 넣으세요.
+      parameters:
+      - name: code
+        in: query
+        required: true
+        schema:
+          type: string
+          example: eq.ABC123
+      - name: select
+        in: query
+        schema:
+          type: string
+          default: id,sender,nickname,body,created_at
+      - name: order
+        in: query
+        schema:
+          type: string
+          default: id.desc
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          default: 100
+          minimum: 1
+          maximum: 100
+      responses:
+        '200':
+          description: RLS를 통과한 채팅 목록
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id:
+                      type: integer
+                      format: int64
+                    sender:
+                      type: string
+                      format: uuid
+                    nickname:
+                      type: string
+                    body:
+                      type: string
+                    created_at:
+                      type: string
+                      format: date-time
+        '401':
+          description: 인증 실패
+        '403':
+          description: 권한 없음
+  /rest/v1/room_events:
+    get:
+      tags:
+      - 조회
+      summary: 방 상태 버전 조회 (RLS)
+      operationId: getRoomVersion
+      security: *id002
+      description: 게임 상태 전체가 아닌 버전 이벤트만 조회합니다. 참가자만 조회 가능하며, game_rooms는 직접 공개하지 않습니다.
+      parameters:
+      - name: code
+        in: query
+        required: true
+        schema:
+          type: string
+          example: eq.ABC123
+      - name: select
+        in: query
+        schema:
+          type: string
+          default: code,version
+      responses:
+        '200':
+          description: 방 버전
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    code: &id004
+                      type: string
+                      pattern: ^[A-Za-z0-9]{6}$
+                      example: ABC123
+                    version: &id005
+                      type: integer
+                      minimum: 0
+                      description: 마지막 view 응답의 version. 상태 변경 시 갱신.
+                  required:
+                  - code
+                  - version
+        '401':
+          description: 인증 실패
+        '403':
+          description: 권한 없음
+components:
+  securitySchemes:
+    projectKey:
+      type: apiKey
+      in: header
+      name: apikey
+      description: 공개 publishable key만 사용. secret/service_role 금지.
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: 사용자 access_token 원문. Bearer 접두어는 입력하지 않음.
+  schemas:
+    GameError:
+      type: object
+      properties:
+        error:
+          type: string
+        conflict:
+          type: boolean
+        serverNow: &id006
+          type: integer
+          format: int64
+          description: Unix epoch 밀리초
+      required:
+      - error
+      - serverNow
+    Player:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+      required:
+      - id
+      - name
+    Tile:
+      type: object
+      properties:
+        id:
+          type: string
+        c:
+          type: string
+          enum:
+          - red
+          - blue
+          - black
+          - orange
+          - joker
+        n:
+          type: integer
+          minimum: 0
+          maximum: 13
+      required:
+      - id
+      - c
+      - n
+    FruitCard:
+      type: object
+      properties:
+        f:
+          type: integer
+          minimum: 0
+          maximum: 3
+        n:
+          type: integer
+          minimum: 1
+          maximum: 5
+      required:
+      - f
+      - n
+    CodeTile:
+      type: object
+      properties:
+        c: &id003
+          type: string
+          enum:
+          - black
+          - white
+        n:
+          oneOf:
+          - type: integer
+            minimum: 0
+            maximum: 11
+          - type: string
+            enum:
+            - '-'
+          - type: string
+            nullable: true
+            enum:
+            - null
+          description: 0~11 또는 조커 -, 비공개는 null
+        open:
+          type: boolean
+        recent:
+          type: boolean
+      required:
+      - c
+      - n
+      - open
+      - recent
+    FruitData:
+      type: object
+      properties:
+        decks:
+          type: array
+          items:
+            type: integer
+        piles:
+          type: array
+          items:
+            type: object
+            properties:
+              count:
+                type: integer
+              top:
+                oneOf:
+                - $ref: '#/components/schemas/FruitCard'
+                - type: object
+                  nullable: true
+                  enum:
+                  - null
+            required:
+            - count
+            - top
+      required:
+      - decks
+      - piles
+    TilesData:
+      type: object
+      properties:
+        counts:
+          type: array
+          items:
+            type: integer
+        hand:
+          type: array
+          items:
+            $ref: '#/components/schemas/Tile'
+        groups:
+          type: array
+          items:
+            type: array
+            items:
+              $ref: '#/components/schemas/Tile'
+        opened:
+          type: array
+          items:
+            type: boolean
+        pool:
+          type: integer
+        lastDrawnId:
+          type: string
+          nullable: true
+      required:
+      - counts
+      - hand
+      - groups
+      - opened
+      - pool
+      - lastDrawnId
+    CodeData:
+      type: object
+      properties:
+        hands:
+          type: array
+          items:
+            type: array
+            items:
+              $ref: '#/components/schemas/CodeTile'
+        pending:
+          type: object
+          properties:
+            c: *id003
+            n:
+              oneOf:
+              - type: integer
+                minimum: 0
+                maximum: 11
+              - type: string
+                enum:
+                - '-'
+              - type: string
+                nullable: true
+                enum:
+                - null
+              description: 0~11 또는 조커 -, 비공개는 null
+          required:
+          - c
+          - n
+          nullable: true
+        phase:
+          type: string
+          enum:
+          - setup
+          - draw
+          - place
+          - guess
+          - answer
+          - continue
+          - penalty
+          - finished
+        pool:
+          type: object
+          properties:
+            black:
+              type: integer
+            white:
+              type: integer
+          required:
+          - black
+          - white
+        initialCount:
+          type: integer
+          nullable: true
+        jokers:
+          type: boolean
+        dialogs:
+          type: array
+          items:
+            type: object
+            properties:
+              actor:
+                type: integer
+              target:
+                type: integer
+              index:
+                type: integer
+              number:
+                oneOf:
+                - type: integer
+                  minimum: 0
+                  maximum: 11
+                - type: string
+                  enum:
+                  - '-'
+              result:
+                type: boolean
+                nullable: true
+            required:
+            - actor
+            - target
+            - index
+            - number
+            - result
+        answerDeadline:
+          type: integer
+          nullable: true
+          format: int64
+      required:
+      - hands
+      - pending
+      - phase
+      - pool
+      - initialCount
+      - jokers
+      - dialogs
+      - answerDeadline
+    Room:
+      type: object
+      properties:
+        game:
+          type: string
+          enum:
+          - fruit
+          - tiles
+          - code
+        host:
+          type: string
+          nullable: true
+        players:
+          type: array
+          items:
+            $ref: '#/components/schemas/Player'
+        status:
+          type: string
+          enum:
+          - waiting
+          - playing
+          - finished
+          - closed
+        turn:
+          type: integer
+          minimum: 0
+        winners:
+          type: array
+          items:
+            type: string
+        logs:
+          type: array
+          items:
+            type: string
+        data:
+          oneOf:
+          - $ref: '#/components/schemas/FruitData'
+          - $ref: '#/components/schemas/TilesData'
+          - $ref: '#/components/schemas/CodeData'
+          - type: object
+            nullable: true
+            enum:
+            - null
+          description: 게임별 상태. 대기실은 null.
+        me:
+          type: string
+        turnLimit: &id007
+          type: integer
+          enum:
+          - 0
+          - 30
+          - 60
+          - 90
+          - 120
+          description: 초 단위. 0은 제한 없음.
+        deadline:
+          type: integer
+          format: int64
+          nullable: true
+      required:
+      - game
+      - host
+      - players
+      - status
+      - turn
+      - winners
+      - logs
+      - data
+      - me
+      - turnLimit
+      - deadline
+    RoomResponse:
+      type: object
+      properties:
+        code: *id004
+        version: *id005
+        room:
+          oneOf:
+          - $ref: '#/components/schemas/Room'
+          - type: object
+            nullable: true
+            enum:
+            - null
+          description: 퇴장 성공 시 null일 수 있습니다.
+        serverNow: *id006
+        timedOut:
+          type: boolean
+          description: true이면 요청 대신 시간 초과를 처리한 결과입니다. 최신 상태 확인 후 필요 시 재요청.
+      required:
+      - code
+      - version
+      - room
+      - serverNow
+    ChatAck:
+      type: object
+      properties:
+        ok:
+          type: boolean
+        serverNow: *id006
+      required:
+      - ok
+      - serverNow
+    ChatRow:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        code: *id004
+        sender:
+          type: string
+          format: uuid
+        nickname:
+          type: string
+        body:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - sender
+      - nickname
+      - body
+      - created_at
+    AuthSession:
+      type: object
+      properties:
+        access_token:
+          type: string
+        token_type:
+          type: string
+        expires_in:
+          type: integer
+        expires_at:
+          type: integer
+        refresh_token:
+          type: string
+        user:
+          type: object
+          properties: {}
+    ActionCreate:
+      type: object
+      properties:
+        type:
+          type: string
+          enum:
+          - create
+        game:
+          type: string
+          enum:
+          - fruit
+          - tiles
+          - code
+        name: &id008
+          type: string
+          minLength: 1
+          maxLength: 16
+        turnLimit: *id007
+      required:
+      - type
+      - game
+      - name
+      description: 공통 · 방 생성 — 방 코드와 version=0 반환.
+    ActionJoin:
+      type: object
+      properties:
+        type:
+          type: string
+          enum:
+          - join
+        code: *id004
+        name: *id008
+      required:
+      - type
+      - code
+      - name
+      description: 공통 · 방 입장 — 대기 중인 방 또는 기존 참가자 재접속.
+    ActionView:
+      type: object
+      properties:
+        type:
+          type: string
+          enum:
+          - view
+        code: *id004
+      required:
+      - type
+      - code
+      description: 공통 · 게임 상태 조회 — 참가자만 가능. 기한이 지나면 이 요청이 자동 턴/답변 처리를 수행할 수 있습니다.
+    ActionStart:
+      type: object
+      properties:
+        type:
+          type: string
+          enum:
+          - start
+        code: *id004
+        version: *id005
+        turnLimit: *id007
+        jokers:
+          type: boolean
+          default: true
+      required:
+      - type
+      - code
+      - version
+      description: 공통 · 게임 시작 — 방장, 대기실, 최소 2명. jokers는 코드 브레이커에만 적용.
+    ActionConfigure:
+      type: object
+      properties:
+        type:
+          type: string
+          enum:
+          - configure
+        code: *id004
+        version: *id005
+        turnLimit: *id007
+      required:
+      - type
+      - code
+      - version
+      - turnLimit
+      description: 타일 랩 · 제한 시간 변경 — 방장, 대기실에서만.
+    ActionClose:
+      type: object
+      properties:
+        type:
+          type: string
+          enum:
+          - close
+        code: *id004
+      required:
+      - type
+      - code
+      description: 공통 · 방 종료 — 방장 전용. 실제 방을 종료합니다. 채팅 삭제 트리거 적용 시 채팅도 삭제.
+    ActionLeave:
+      type: object
+      properties:
+        type:
+          type: string
+          enum:
+          - leave
+        code: *id004
+      required:
+      - type
+      - code
+      description: 공통 · 방 퇴장 — 대기실 또는 게임 종료 상태에서만. 마지막 참가자 퇴장 시 방 종료.
+    ActionReset:
+      type: object
+      properties:
+        type:
+          type: string
+          enum:
+          - reset
+        code: *id004
+        version: *id005
+      required:
+      - type
+      - code
+      - version
+      description: 공통 · 재경기 — 게임 종료 후 방장만 가능.
+    ActionChat:
+      type: object
+      properties:
+        type:
+          type: string
+          enum:
+          - chat
+        code: *id004
+        message:
+          type: string
+          minLength: 1
+          maxLength: 300
+      required:
+      - type
+      - code
+      - message
+      description: 채팅 · 메시지 전송 — 방 참가자만. 종료된 방 전송 불가. 게임 version은 변경하지 않음.
+    ActionFlip:
+      type: object
+      properties:
+        type:
+          type: string
+          enum:
+          - flip
+        code: *id004
+        version: *id005
+      required:
+      - type
+      - code
+      - version
+      description: 과일 벨 · 카드 공개 — 자기 차례에만.
+    ActionBell:
+      type: object
+      properties:
+        type:
+          type: string
+          enum:
+          - bell
+        code: *id004
+        version: *id005
+      required:
+      - type
+      - code
+      - version
+      description: 과일 벨 · 벨 누르기 — 게임 중 활성 참가자. 오답 벌칙이 적용될 수 있습니다.
+    ActionDraw:
+      type: object
+      properties:
+        type:
+          type: string
+          enum:
+          - draw
+        code: *id004
+        version: *id005
+        color: *id003
+      required:
+      - type
+      - code
+      - version
+      description: 타일 랩 / 코드 브레이커 · 뽑기 — 타일 랩은 color 불필요, 뽑기/패스 후 턴 종료. 코드 브레이커는 타일이 남아 있으면 color 필수.
+    ActionMeld:
+      type: object
+      properties:
+        type:
+          type: string
+          enum:
+          - meld
+        code: *id004
+        version: *id005
+        groups:
+          type: array
+          items:
+            type: array
+            items:
+              type: string
+            minItems: 3
+            maxItems: 13
+          minItems: 1
+          maxItems: 36
+      required:
+      - type
+      - code
+      - version
+      - groups
+      description: 타일 랩 · 조합 등록 — 기존 공개 조합 전체와 내 타일을 포함한 최종 배치. 예시 ID는 실제 손패에 맞게 교체.
+    ActionSetupbatch:
+      type: object
+      properties:
+        type:
+          type: string
+          enum:
+          - setupbatch
+        code: *id004
+        version: *id005
+        colors:
+          type: array
+          items: *id003
+          minItems: 3
+          maxItems: 4
+      required:
+      - type
+      - code
+      - version
+      - colors
+      description: 코드 브레이커 · 초기 타일 일괄 선택 — 2~3인 4개, 4인 3개. 중복 색 허용. 초기 선택 완료 전에 한 번만.
+    ActionPlacejoker:
+      type: object
+      properties:
+        type:
+          type: string
+          enum:
+          - placejoker
+        code: *id004
+        version: *id005
+        slot:
+          type: integer
+          minimum: 0
+      required:
+      - type
+      - code
+      - version
+      - slot
+      description: 코드 브레이커 · 타일 배치 확정 — 일반 타일은 0으로 호출 가능, 조커는 0부터 손패 길이까지 원하는 삽입 위치.
+    ActionGuess:
+      type: object
+      properties:
+        type:
+          type: string
+          enum:
+          - guess
+        code: *id004
+        version: *id005
+        player:
+          type: integer
+          minimum: 0
+        index:
+          type: integer
+          minimum: 0
+        number:
+          oneOf:
+          - type: integer
+            minimum: 0
+            maximum: 11
+          - type: string
+            enum:
+            - '-'
+      required:
+      - type
+      - code
+      - version
+      - player
+      - index
+      - number
+      description: 코드 브레이커 · 추리 선언 — player 및 index는 0 기반. 상대의 비공개 타일 지목.
+    ActionAnswer:
+      type: object
+      properties:
+        type:
+          type: string
+          enum:
+          - answer
+        code: *id004
+        version: *id005
+      required:
+      - type
+      - code
+      - version
+      description: 코드 브레이커 · 답변 — 지목된 플레이어만 가능. 서버가 정답을 계산. 8초 초과 시 조회에서 자동 판정.
+    ActionStop:
+      type: object
+      properties:
+        type:
+          type: string
+          enum:
+          - stop
+        code: *id004
+        version: *id005
+      required:
+      - type
+      - code
+      - version
+      description: 코드 브레이커 · 추가 추리 종료 — 정답 이후에만.
+    ActionReveal:
+      type: object
+      properties:
+        type:
+          type: string
+          enum:
+          - reveal
+        code: *id004
+        version: *id005
+        index:
+          type: integer
+          minimum: 0
+      required:
+      - type
+      - code
+      - version
+      - index
+      description: 코드 브레이커 · 벌칙 공개 — 더미 소진 후 오답 시 자신의 미공개 타일 선택.

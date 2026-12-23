@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TABLE/ON · API Swagger</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.17.14/swagger-ui.css">
+  <style>
+    body{margin:0;background:#fafaf8;font-family:system-ui,sans-serif;color:#263b32}
+    .intro{max-width:1380px;margin:0 auto;padding:20px 28px 0;box-sizing:border-box}
+    .bar{display:flex;align-items:center;justify-content:space-between;gap:15px;flex-wrap:wrap}
+    .brand{font-size:23px;font-weight:850;letter-spacing:-.04em}.brand small{font-size:12px;font-weight:500;letter-spacing:0;margin-left:10px;color:#65756b}
+    a{color:#285942} .help{background:#edf2eb;border:1px solid #cbd8ca;padding:14px 18px;border-radius:8px;margin-top:14px;font-size:14px;line-height:1.6}
+    .help p{margin:6px 0}.help code{background:#fff;padding:2px 4px;overflow-wrap:anywhere}
+    button,select{font:inherit;padding:7px 10px;border:1px solid #b2c1b7;border-radius:5px;background:white;color:#263b32} button{cursor:pointer}button:disabled{cursor:default;opacity:.5}
+    #notice{color:#435e4d;font-size:13px;min-height:20px;margin-top:5px}.swagger-ui .info{margin:24px 0}.swagger-ui .info .title{font-size:29px}.swagger-ui .scheme-container{box-shadow:none}
+  </style>
+</head>
+<body>
+  <div class="intro">
+    <div class="bar"><div class="brand">TABLE/ON <small>API WORKSPACE</small></div><a href="../">게임 로비</a></div>
+    <div class="help">
+      <div class="bar"><strong>API 명세 v0.5.2</strong><button id="login" disabled>익명 테스트 토큰 발급 및 인증</button></div>
+      <p><strong>실제 운영 API 테스트:</strong> Execute를 누르면 방 생성, 채팅, 게임 상태 변경 및 방 종료가 실제로 발생합니다. 별도의 테스트 방을 사용하세요.</p>
+      <p>공개 API 키는 기존 <code>config.js</code>에서 읽습니다. 자동 발급 버튼은 새 익명 계정을 만들고 현재 페이지에서만 토큰을 사용합니다. 또는 기존 access_token을 Authorize의 bearerAuth에 직접 입력하세요. Secret/service_role 키는 입력하지 마세요.</p>
+      <p>게임 API는 <code>POST /functions/v1/game</code> 한 개입니다. Examples 메뉴에서 명령을 선택하고 실제 방 코드 및 최신 version으로 바꾼 뒤 실행하세요.</p>
+      <p><a id="spec" href="openapi.yaml" download>현재 OpenAPI YAML 다운로드</a> · <span id="notice" role="status">Swagger 초기화 중…</span></p>
+    </div>
+  </div>
+  <div id="swagger-ui"></div>
+  <script src="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.17.14/swagger-ui-bundle.js"></script>
+  <script type="module">
+    const notice=document.querySelector('#notice'), login=document.querySelector('#login');
+    const file='./openapi.yaml';
+    document.querySelector('#spec').href=file;
+    let config=null;
+    try { const c=await import('../config.js'); if(typeof c.SUPABASE_URL==='string'&&typeof c.SUPABASE_PUBLIC_KEY==='string')config=c; }
+    catch { /* manual Authorize remains available */ }
+    if(typeof window.SwaggerUIBundle!=='function'){
+      notice.textContent='Swagger 라이브러리를 불러오지 못했습니다. CDN 접근을 확인하세요.';
+    } else {
+      const ui=window.SwaggerUIBundle({url:file,dom_id:'#swagger-ui',deepLinking:true,docExpansion:'list',defaultModelsExpandDepth:0,persistAuthorization:false,validatorUrl:null,queryConfigEnabled:false,onComplete:()=>{
+        if(config){ui.preauthorizeApiKey('projectKey',config.SUPABASE_PUBLIC_KEY);login.disabled=false;notice.textContent='공개 키 설정 완료. 테스트 토큰을 발급하거나 기존 JWT를 입력하세요.';}
+        else notice.textContent='config.js를 읽지 못했습니다. Authorize에서 공개 키와 JWT를 직접 입력하세요.';
+      }});
+      login.addEventListener('click',async()=>{
+        if(!config||!confirm('실제 Supabase에 새 익명 테스트 계정을 생성할까요?'))return;
+        login.disabled=true; notice.textContent='인증 요청 중…';
+        try{
+          const endpoint=new URL('/auth/v1/signup',config.SUPABASE_URL);
+          const response=await fetch(endpoint,{method:'POST',headers:{apikey:config.SUPABASE_PUBLIC_KEY,'Content-Type':'application/json'},body:JSON.stringify({data:{}}),cache:'no-store'});
+          const result=await response.json();
+          if(!response.ok||typeof result.access_token!=='string')throw new Error('HTTP '+response.status+' · '+(result.msg||result.message||result.error_description||'access_token 없음'));
+          ui.preauthorizeApiKey('projectKey',config.SUPABASE_PUBLIC_KEY);
+          ui.preauthorizeApiKey('bearerAuth',result.access_token);
+          notice.textContent='인증 완료. 실제 API 호출 가능 (토큰은 저장하지 않음).';
+        }catch(e){notice.textContent='인증 실패: '+e.message;}finally{login.disabled=false;}
+      });
+    }
+  </script>
+</body>
+</html>
